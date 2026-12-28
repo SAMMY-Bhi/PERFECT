@@ -1,6 +1,7 @@
 """Consent-gated multilingual voice cloning with OmniVoice."""
 from functools import lru_cache
 from pathlib import Path
+import gc
 from engine.audio_utils import normalize_reference_audio
 
 def _check_text(text, label):
@@ -8,6 +9,16 @@ def _check_text(text, label):
         raise ValueError(f"{label} is empty.")
     if len(text) > 6000:
         raise ValueError("Keep each generation under 6,000 characters for free Kaggle sessions.")
+
+def unload_voice_model():
+    _load_model.cache_clear()
+    gc.collect()
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:
+        pass
 
 @lru_cache(maxsize=1)
 def _load_model():
@@ -39,6 +50,8 @@ def clone_authorized_voice(text, reference_audio, reference_text, output_path, c
     target.parent.mkdir(parents=True, exist_ok=True)
     normalized = target.with_name(target.stem + "_reference.wav")
     try:
+        from engine.video_generation import unload_video_pipeline
+        unload_video_pipeline()
         import soundfile as sf
         normalized_path = normalize_reference_audio(reference_audio, normalized)
         model = _load_model()
@@ -57,11 +70,11 @@ def clone_authorized_voice(text, reference_audio, reference_text, output_path, c
         if isinstance(exc, (ValueError, PermissionError)):
             raise
         raise RuntimeError(
-            "Voice generation failed. Check GPU memory, model download, language and sample quality. "
+            "Voice generation failed. Check Kaggle GPU memory, model download, language and sample quality. "
             f"Details: {exc}"
         ) from exc
     finally:
         normalized.unlink(missing_ok=True)
-    if not target.is_file() or target.stat().st_size == 0:
-        raise RuntimeError("No usable WAV file was generated.")
+    if not target.is_file() or target.stat().st_size < 1024:
+        raise RuntimeError("OmniVoice did not produce a valid WAV file.")
     return str(target.resolve())
