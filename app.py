@@ -1,53 +1,116 @@
 from pathlib import Path
+from datetime import datetime
 import gradio as gr
-from config import OUTPUT_DIR,VIDEO_MODEL_ID,device_name
-from engine.video_generation import generate_video,model_status
-from engine.voice import generate_basic_voice,clone_authorized_voice
+from config import OUTPUT_DIR, VIDEO_MODEL_ID, device_name
+from engine.video_generation import generate_video, model_status
+from engine.voice import generate_basic_voice, clone_authorized_voice
 from engine.video_builder import build_video
 from engine.jobs import record
-OUTPUT_DIR.mkdir(exist_ok=True)
-def gen(p,s,f,st,g,seed):
- o=generate_video(p,int(s),int(f),int(st),float(g),int(seed)); record("video",{"prompt":p},o); return o,"Clip generated."
-def voice(t,m,r,l,rate):
- o=str(OUTPUT_DIR/"narration.wav")
- if m=="Clone my authorized voice":
-  if not r: raise gr.Error("Upload your own or explicitly authorized voice sample.")
-  clone_authorized_voice(t,r,o,l)
- else: generate_basic_voice(t,o,rate)
- record("voice",{"mode":m,"language":l},o); return o,"Narration created."
-def render(files,a,m,v,n):
- paths=[x if isinstance(x,str) else x.get("path") for x in (files or [])]
- paths=[x for x in paths if x]
- if not paths: raise gr.Error("Upload at least one clip.")
- name="".join(c for c in (n or "perfect_video") if c.isalnum() or c in "_-") or "perfect_video"
- o=str(OUTPUT_DIR/(name+".mp4")); build_video(paths,o,a or None,m or None,float(v)); record("render",{"clips":len(paths)},o); return o,"Final MP4 ready."
-def status(): return f"Device: {device_name()}\nModel: {VIDEO_MODEL_ID}\n{model_status()}\nFFmpeg required for assembly. Models and weights are not bundled."
-with gr.Blocks(title="PERFECT AI Creator Studio",theme=gr.themes.Soft()) as demo:
- gr.Markdown("# PERFECT · AI Creator Studio\nGenerate scenes · Create narration · Produce MP4")
- with gr.Tabs():
-  with gr.Tab("AI Video"):
-   p=gr.Textbox(label="Scene prompt",lines=4)
-   with gr.Row():
-    s=gr.Slider(1,6,value=3,step=1,label="Seconds"); f=gr.Slider(4,16,value=8,step=1,label="FPS")
-   with gr.Row():
-    st=gr.Slider(10,50,value=25,step=1,label="Steps"); g=gr.Slider(1,12,value=7.5,label="Guidance"); seed=gr.Number(value=42,precision=0,label="Seed")
-   b=gr.Button("Generate AI clip",variant="primary"); vid=gr.Video(); msg=gr.Textbox(interactive=False)
-   b.click(gen,[p,s,f,st,g,seed],[vid,msg])
-  with gr.Tab("Voice Studio"):
-   t=gr.Textbox(label="Narration script",lines=8)
-   m=gr.Radio(["Basic local TTS","Clone my authorized voice"],value="Basic local TTS",label="Voice mode")
-   r=gr.Audio(type="filepath",label="Your voice sample (consent required)")
-   l=gr.Dropdown(["en","ur","es","fr","de","it","pt","ar"],value="en",label="XTTS language")
-   rate=gr.Slider(100,240,value=165,step=5,label="Basic TTS speed")
-   b2=gr.Button("Create narration",variant="primary"); audio=gr.Audio(type="filepath"); msg2=gr.Textbox(interactive=False)
-   b2.click(voice,[t,m,r,l,rate],[audio,msg2])
-   gr.Markdown("Use only your own voice or a voice whose owner has explicitly agreed. Keep private samples out of GitHub.")
-  with gr.Tab("Final Video"):
-   files=gr.File(file_count="multiple",file_types=[".mp4",".mov",".mkv",".webm",".avi"],type="filepath",label="Video clips")
-   a=gr.Audio(type="filepath",label="Narration (optional)"); music=gr.Audio(type="filepath",label="Licensed background music (optional)")
-   v=gr.Slider(0,1,value=.12,label="Music volume"); n=gr.Textbox(value="perfect_video",label="Output name")
-   b3=gr.Button("Build final MP4",variant="primary"); final=gr.Video(); msg3=gr.Textbox(interactive=False)
-   b3.click(render,[files,a,music,v,n],[final,msg3])
-  with gr.Tab("System"):
-   info=gr.Textbox(value=status(),lines=6,label="Runtime status"); gr.Button("Refresh").click(status,outputs=info)
-if __name__=="__main__": demo.queue(default_concurrency_limit=1).launch(server_name="0.0.0.0",share=True)
+from engine.script_tools import make_visual_prompts
+from engine.project import create_project, load_project
+
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+def gen(prompt, seconds, fps, steps, guidance, seed):
+    output = generate_video(prompt, int(seconds), int(fps), int(steps), float(guidance), int(seed))
+    record("video", {"prompt": prompt}, output)
+    return output, "AI clip generated."
+
+def voice(text, mode, reference, language, rate, consent):
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    output = str(OUTPUT_DIR / f"narration_{stamp}.wav")
+    if mode == "Clone my authorized voice":
+        output = clone_authorized_voice(text, reference, output, language, bool(consent))
+    else:
+        output = generate_basic_voice(text, output, rate)
+    record("voice", {"mode": mode, "language": language}, output)
+    return output, "Narration created successfully."
+
+def render(files, narration, music, music_volume, name):
+    paths = [x if isinstance(x, str) else x.get("path") for x in (files or [])]
+    paths = [x for x in paths if x]
+    if not paths:
+        raise gr.Error("Upload at least one video clip.")
+    clean = "".join(c for c in (name or "perfect_video") if c.isalnum() or c in "_-") or "perfect_video"
+    output = str(OUTPUT_DIR / f"{clean}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mp4")
+    build_video(paths, output, narration or None, music or None, float(music_volume))
+    record("render", {"clips": len(paths)}, output)
+    return output, "Final MP4 exported."
+
+def plan_scenes(script, style):
+    prompts = make_visual_prompts(script, style)
+    return "\n\n".join(f"SCENE {i}: {p}" for i, p in enumerate(prompts, 1))
+
+def new_project(name, topic):
+    if not name or not name.strip():
+        raise gr.Error("Enter a project name.")
+    folder = create_project(name, topic)
+    return folder, f"Project folder created: {folder}"
+
+def status():
+    try:
+        device = device_name()
+    except Exception as exc:
+        device = f"Unavailable ({exc})"
+    return (f"Device: {device}\nConfigured video model: {VIDEO_MODEL_ID}\n"
+            f"{model_status()}\nFFmpeg is required for final rendering.\n"
+            "Model weights download at runtime; they are not stored in this repository.")
+
+with gr.Blocks(title="PERFECT AI Creator Studio", theme=gr.themes.Soft()) as demo:
+    gr.Markdown("# PERFECT · AI Creator Studio\n### Plan scenes · Generate clips · Create narration · Export MP4")
+    with gr.Tabs():
+        with gr.Tab("Project"):
+            project_name = gr.Textbox(label="Project name", value="my_first_video")
+            topic = gr.Textbox(label="Video topic / notes", lines=3)
+            create_btn = gr.Button("Create project", variant="primary")
+            project_path = gr.Textbox(label="Project folder", interactive=False)
+            project_msg = gr.Textbox(label="Status", interactive=False)
+            create_btn.click(new_project, [project_name, topic], [project_path, project_msg])
+        with gr.Tab("Script & Scenes"):
+            script = gr.Textbox(label="Paste your script or scene notes", lines=9)
+            style = gr.Dropdown(["cinematic documentary", "realistic educational", "historical film", "nature documentary", "minimal animation"], value="cinematic documentary", label="Visual style")
+            plan_btn = gr.Button("Create scene prompts", variant="primary")
+            scene_prompts = gr.Textbox(label="Generated visual prompts (offline scene splitter)", lines=12)
+            plan_btn.click(plan_scenes, [script, style], scene_prompts)
+            gr.Markdown("This helper splits your supplied text and formats visual prompts. It is not an online AI scriptwriter.")
+        with gr.Tab("AI Video"):
+            prompt = gr.Textbox(label="Scene prompt", lines=4, placeholder="Describe one short visual scene...")
+            with gr.Row():
+                seconds = gr.Slider(1, 6, value=3, step=1, label="Seconds")
+                fps = gr.Slider(4, 16, value=8, step=1, label="FPS")
+            with gr.Row():
+                steps = gr.Slider(10, 50, value=25, step=1, label="Inference steps")
+                guidance = gr.Slider(1, 12, value=7.5, label="Guidance")
+                seed = gr.Number(value=42, precision=0, label="Seed")
+            generate_btn = gr.Button("Generate AI clip", variant="primary")
+            generated_video = gr.Video(label="Generated clip")
+            video_msg = gr.Textbox(label="Status", interactive=False)
+            generate_btn.click(gen, [prompt, seconds, fps, steps, guidance, seed], [generated_video, video_msg])
+        with gr.Tab("Voice Studio"):
+            narration_text = gr.Textbox(label="Narration script", lines=9)
+            voice_mode = gr.Radio(["Basic local TTS", "Clone my authorized voice"], value="Basic local TTS", label="Voice mode")
+            voice_sample = gr.Audio(type="filepath", label="Upload your voice sample (WAV recommended)")
+            consent = gr.Checkbox(label="I confirm this is my own voice or I have explicit permission from the speaker.", value=False)
+            language = gr.Dropdown(["en", "ur", "ar", "es", "fr", "de", "it", "pt", "tr", "ru", "zh-cn", "ja", "ko"], value="en", label="XTTS language")
+            rate = gr.Slider(100, 240, value=165, step=5, label="Basic TTS speed")
+            voice_btn = gr.Button("Create narration", variant="primary")
+            audio_output = gr.Audio(type="filepath", label="Narration output")
+            voice_msg = gr.Textbox(label="Status", interactive=False)
+            voice_btn.click(voice, [narration_text, voice_mode, voice_sample, language, rate, consent], [audio_output, voice_msg])
+            gr.Markdown("The reference recording is used for speaker-conditioned synthesis. Keep it private; do not commit voice recordings or credentials to GitHub.")
+        with gr.Tab("Final Video"):
+            clips = gr.File(file_count="multiple", file_types=[".mp4", ".mov", ".mkv", ".webm", ".avi"], type="filepath", label="Video clips (upload in desired order)")
+            narration_file = gr.Audio(type="filepath", label="Narration (optional)")
+            music_file = gr.Audio(type="filepath", label="Licensed background music (optional)")
+            music_volume = gr.Slider(0, 1, value=0.12, label="Background music volume")
+            output_name = gr.Textbox(value="perfect_video", label="Output name")
+            render_btn = gr.Button("Build final MP4", variant="primary")
+            final_video = gr.Video(label="Final video")
+            render_msg = gr.Textbox(label="Status", interactive=False)
+            render_btn.click(render, [clips, narration_file, music_file, music_volume, output_name], [final_video, render_msg])
+        with gr.Tab("System"):
+            system_info = gr.Textbox(value=status(), lines=7, label="Runtime status")
+            gr.Button("Refresh status").click(status, outputs=system_info)
+
+if __name__ == "__main__":
+    demo.queue(default_concurrency_limit=1).launch(server_name="0.0.0.0", share=True)
