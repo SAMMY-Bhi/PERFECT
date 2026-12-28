@@ -1,66 +1,59 @@
-# PERFECT — AI Creator Studio
+# PERFECT — Free AI Video + Voice Cloning
 
-A modular, free-first AI video creation studio for Kaggle or a local Python environment.
+PERFECT is a minimal Kaggle-first project with only two user-facing tools:
 
-## Included workflows
+1. **AI text-to-video:** generate a short video from an English prompt using CogVideoX-2B.
+2. **Consent-based voice cloning:** upload a speaker reference clip and its exact transcript, then generate speech from new text using OmniVoice. Urdu and many other languages are supported by the model.
 
-1. **Text-to-video:** generate short AI scenes from prompts using a configurable Diffusers model.
-2. **Image-to-video:** animate an uploaded still image using Stable Video Diffusion.
-3. **Flexible voice studio:** upload a different speaker reference recording for each narration job and synthesize speech conditioned on that sample with XTTS v2. The speaker must explicitly consent to cloning and the intended use.
-4. **Final video:** normalize and concatenate clips, add narration and optional licensed background music, and export MP4.
-5. **One-click production:** split a supplied narration script into scenes, generate each scene, create narration, and render an MP4.
-6. **Project tools:** create project folders, store job records, and generate simple SRT captions.
+There are no templates, AI writing tools, scene planners, editing timelines, or project-management features.
 
-## Important model distinctions
+## Free runtime
 
-The video pipelines are open model integrations, not the proprietary Kling or PixVerse services. Their quality, motion consistency, clip duration and performance will differ from those commercial systems. Image-to-video with Stable Video Diffusion requires a compatible CUDA GPU and substantial VRAM.
+- Designed for Kaggle notebooks with Internet enabled and a GPU selected.
+- No paid API keys or subscriptions are required for model inference.
+- Kaggle free GPU availability, quota, RAM, disk and session duration are limited and not guaranteed.
+- First use downloads model weights into the Kaggle runtime. This can take time and use temporary disk space.
+- CogVideoX-2B is a 2-billion-parameter model. Use short prompts; inference can be slow on a free T4 GPU.
+- If Kaggle runs out of memory or time, restart the session and try again. Do not expect long-form video generation in one free session.
 
-Voice similarity cannot be guaranteed as a percentage such as 96%. It depends on sample quality, language, accent, recording conditions and the model. XTTS v2 has a fixed supported-language list; Urdu voice cloning is not claimed by this version. A separate Urdu-capable voice model must be integrated and tested before it is offered as supported.
+## Model licenses — important
+
+- **Video:** `zai-org/CogVideoX-2b` is released under Apache 2.0. See its model card for usage notes and language limitations.
+- **Voice:** `k2-fsa/OmniVoice` code is Apache 2.0, but its pretrained weights are **CC-BY-NC**. This means the pretrained voice model is restricted to non-commercial use. Do not use those weights for monetized/commercial work unless you have separate rights or a different appropriately licensed model.
+- Voice cloning is only for a speaker who explicitly agrees to cloning and the intended use. The checkbox is a user confirmation, not independent identity or consent verification.
+- Similarity is variable; no fixed percentage such as 96% can be guaranteed.
 
 ## Kaggle setup
 
-Open `notebooks/AI_Creator_Studio_Kaggle.ipynb`, enable Internet, select a GPU if available, and run the cells. Free GPU availability and session duration are not guaranteed. Begin with short scenes.
+1. Open `notebooks/AI_Creator_Studio_Kaggle.ipynb` in Kaggle.
+2. In Notebook settings, select a GPU accelerator and enable Internet.
+3. Run the notebook cells in order. The first installation and model downloads may take a while.
+4. The notebook asks for a private dashboard username and password.
+5. Open the Gradio link, then use only the **AI Video** and **Voice Clone** tabs.
 
-## Local setup
+## Storage
 
-Python 3.10/3.11 and FFmpeg are recommended.
+- **Download to phone:** the app exposes the generated MP4/WAV as a downloadable file. On Android, download it to the desired phone folder.
+- **Upload to Dropbox:** optionally set `DROPBOX_ACCESS_TOKEN` in the Kaggle session. The notebook accepts it privately using a hidden password prompt. This is separate from a Dropbox connection inside ChatGPT.
+- Generated outputs are kept temporarily in the Kaggle runtime for download. Dropbox uploads remove the local generated file after a successful upload. Kaggle session storage is temporary and is cleared when the session ends.
+
+## Local development
+
+The intended supported deployment is Kaggle. A compatible CUDA GPU is required for model inference.
 
 ```bash
-git clone https://github.com/SAMMY-Bhi/PERFECT.git
-cd PERFECT
-python -m venv .venv
-source .venv/bin/activate
 pip install -r requirements.txt
 pip install -r requirements-video.txt
 pip install -r requirements-voice.txt
 python app.py
 ```
 
-Install a PyTorch build compatible with your CUDA runtime before the optional video stack if necessary. Model weights download at runtime and are not included in this repository.
+Set `PERFECT_USER` and `PERFECT_PASSWORD` before launching. Set `DROPBOX_ACCESS_TOKEN` only if you want Dropbox upload.
 
-## Configuration
+## Honest status
 
-Copy `.env.example` to `.env`. Set `PERFECT_VIDEO_MODEL` to a compatible Diffusers text-to-video model ID if you want to change the default. The default is `damo-vilab/text-to-video-ms-1.7b`.
+The app code and model integration have been added, but a complete Kaggle GPU run has not yet been verified from this repository. A successful GitHub commit does not prove that the model will run on every Kaggle GPU session. The first real test must be performed in Kaggle with Internet and GPU enabled.
 
-## Project map
+## Privacy
 
-- `app.py`: dashboard and workflow orchestration
-- `engine/video_generation.py`: text-to-video and image-to-video inference
-- `engine/voice.py`: local TTS and speaker-reference synthesis
-- `engine/video_builder.py`: FFmpeg production pipeline
-- `engine/workflow.py`: end-to-end production orchestration
-- `engine/script_tools.py`: offline scene splitting and prompt formatting
-- `engine/project.py`: project manifests
-- `engine/captions.py`: SRT caption generation
-- `docs/ARCHITECTURE.md`: architecture notes
-- `docs/WORKFLOWS.md`: detailed workflows and limitations
-
-## Reality check
-
-The repository contains real model-loading and media-processing code paths, but they still require compatible packages, model downloads, hardware and runtime testing. No one can guarantee that a 20–30 minute AI-generated video will fit in a free Kaggle session. Generate short scenes, save them, and assemble in stages. The scene splitter is a deterministic helper, not an AI scriptwriter.
-
-## Privacy and rights
-
-Use only media you own or are licensed to use. Voice cloning is permitted only when the speaker has explicitly agreed to cloning and the intended use. Never commit voice samples, credentials, API keys or model weights to GitHub. Protect the public-facing Gradio link with a username and strong password.
-
-MIT License — see `LICENSE`.
+Do not commit recordings, Dropbox tokens, dashboard passwords, generated media or model weights to GitHub. Use voice samples only with the speaker's explicit permission.
