@@ -15,3 +15,7 @@ uploads/*
 *.mov
 *.aac
 *.flac
+
+.ipynb_checkpoints/
+*.log
+.DS_Store
