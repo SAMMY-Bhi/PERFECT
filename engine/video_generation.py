@@ -1,6 +1,6 @@
 """Free-first text-to-video generation with CogVideoX-2B."""
-from pathlib import Path
 from functools import lru_cache
+from pathlib import Path
 
 MODEL_ID = "zai-org/CogVideoX-2b"
 
@@ -10,18 +10,21 @@ def _load_pipeline():
         import torch
         from diffusers import CogVideoXPipeline
     except Exception as exc:
-        raise RuntimeError("Video dependencies are missing. Install requirements-video.txt in Kaggle.") from exc
+        raise RuntimeError("Video dependencies are missing. Run the Kaggle setup cells again.") from exc
     if not torch.cuda.is_available():
-        raise RuntimeError("AI video generation requires a Kaggle GPU. In Notebook settings, select GPU.")
-    pipe = CogVideoXPipeline.from_pretrained(MODEL_ID, torch_dtype=torch.float16)
-    # Sequential offload and VAE tiling reduce peak GPU memory on free T4-class GPUs.
-    pipe.enable_sequential_cpu_offload()
-    pipe.vae.enable_slicing()
-    pipe.vae.enable_tiling()
-    return pipe
+        raise RuntimeError("No Kaggle GPU detected. Select Settings → Accelerator → GPU and restart the session.")
+    try:
+        pipe = CogVideoXPipeline.from_pretrained(MODEL_ID, torch_dtype=torch.float16)
+        # Sequential offload is deliberately memory-conservative for free Kaggle GPUs.
+        pipe.enable_sequential_cpu_offload()
+        pipe.vae.enable_slicing()
+        pipe.vae.enable_tiling()
+        return pipe
+    except Exception as exc:
+        raise RuntimeError(f"CogVideoX-2B could not load on this Kaggle GPU: {exc}") from exc
 
 def generate_video(prompt, output_path, steps=20, seed=42):
-    if not prompt or not prompt.strip():
+    if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("Enter a video prompt.")
     steps = max(10, min(30, int(steps)))
     try:
@@ -38,13 +41,17 @@ def generate_video(prompt, output_path, steps=20, seed=42):
             generator=generator,
         )
         frames = result.frames[0]
+        if not frames:
+            raise RuntimeError("CogVideoX returned no frames.")
         target = Path(output_path)
         target.parent.mkdir(parents=True, exist_ok=True)
         export_to_video(frames, str(target), fps=8)
     except Exception as exc:
+        if isinstance(exc, ValueError):
+            raise
         raise RuntimeError(
-            "CogVideoX generation failed. Free Kaggle GPUs can run out of memory or time; "
-            f"try fewer steps or restart the GPU session. Details: {exc}"
+            "CogVideoX generation failed. Kaggle GPU memory, session limits or model compatibility "
+            f"may be the cause. Details: {exc}"
         ) from exc
     if not target.is_file() or target.stat().st_size == 0:
         raise RuntimeError("The video model did not produce a usable MP4.")
