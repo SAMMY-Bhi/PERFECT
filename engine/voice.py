@@ -39,7 +39,7 @@ def _load_xtts():
 def clone_authorized_voice(text, reference, out, language="en", consent=False):
     _check_text(text)
     if not consent:
-        raise PermissionError("Confirm that the uploaded sample is your own voice or used with the speaker's explicit permission.")
+        raise PermissionError("Confirm that the speaker explicitly agreed to cloning and the intended use.")
     if not reference or not Path(reference).is_file():
         raise ValueError("Upload a valid voice sample first.")
     if Path(reference).stat().st_size < 1024:
