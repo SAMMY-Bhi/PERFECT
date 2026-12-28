@@ -1,6 +1,7 @@
-# Use the PyTorch build already supplied by Kaggle, or install a CUDA-compatible build first.
-diffusers>=0.30,<1
-transformers>=4.44
-accelerate>=0.34
-safetensors>=0.4
-imageio[ffmpeg]>=2.34
+# CogVideoX-2B text-to-video. Kaggle-compatible PyTorch is preinstalled in Kaggle.
+diffusers>=0.32.2
+transformers>=4.46.3
+accelerate>=1.0.0
+safetensors
+sentencepiece
+imageio-ffmpeg
