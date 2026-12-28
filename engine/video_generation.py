@@ -1,8 +1,19 @@
 """Free-first text-to-video generation with CogVideoX-2B."""
 from functools import lru_cache
 from pathlib import Path
+import gc
 
 MODEL_ID = "zai-org/CogVideoX-2b"
+
+def unload_video_pipeline():
+    _load_pipeline.cache_clear()
+    gc.collect()
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:
+        pass
 
 @lru_cache(maxsize=1)
 def _load_pipeline():
@@ -15,7 +26,7 @@ def _load_pipeline():
         raise RuntimeError("No Kaggle GPU detected. Select Settings → Accelerator → GPU and restart the session.")
     try:
         pipe = CogVideoXPipeline.from_pretrained(MODEL_ID, torch_dtype=torch.float16)
-        # Sequential offload is deliberately memory-conservative for free Kaggle GPUs.
+        # Sequential CPU offload saves VRAM but is slower; do not call pipe.to('cuda') first.
         pipe.enable_sequential_cpu_offload()
         pipe.vae.enable_slicing()
         pipe.vae.enable_tiling()
@@ -28,6 +39,9 @@ def generate_video(prompt, output_path, steps=20, seed=42):
         raise ValueError("Enter a video prompt.")
     steps = max(10, min(30, int(steps)))
     try:
+        # Do not keep both large generative models resident in one Kaggle session.
+        from engine.voice import unload_voice_model
+        unload_voice_model()
         import torch
         from diffusers.utils import export_to_video
         pipe = _load_pipeline()
@@ -41,8 +55,8 @@ def generate_video(prompt, output_path, steps=20, seed=42):
             generator=generator,
         )
         frames = result.frames[0]
-        if not frames:
-            raise RuntimeError("CogVideoX returned no frames.")
+        if frames is None or len(frames) != 49:
+            raise RuntimeError(f"Expected 49 generated frames; received {0 if frames is None else len(frames)}.")
         target = Path(output_path)
         target.parent.mkdir(parents=True, exist_ok=True)
         export_to_video(frames, str(target), fps=8)
@@ -50,9 +64,9 @@ def generate_video(prompt, output_path, steps=20, seed=42):
         if isinstance(exc, ValueError):
             raise
         raise RuntimeError(
-            "CogVideoX generation failed. Kaggle GPU memory, session limits or model compatibility "
-            f"may be the cause. Details: {exc}"
+            "CogVideoX generation failed. Check Kaggle GPU memory, available disk, session quota and model compatibility. "
+            f"Details: {exc}"
         ) from exc
-    if not target.is_file() or target.stat().st_size == 0:
-        raise RuntimeError("The video model did not produce a usable MP4.")
+    if not target.is_file() or target.stat().st_size < 1024:
+        raise RuntimeError("CogVideoX did not produce a valid MP4 file.")
     return str(target.resolve())
