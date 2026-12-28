@@ -30,9 +30,13 @@ def _load_model():
     if not torch.cuda.is_available():
         raise RuntimeError("No Kaggle GPU detected. Select Settings → Accelerator → GPU and restart the session.")
     try:
+        # Choose the GPU with the most currently free VRAM. The video pipeline is
+        # unloaded before this point, so OmniVoice can use one card by itself.
+        free_by_device = [torch.cuda.mem_get_info(i)[0] for i in range(torch.cuda.device_count())]
+        device_index = max(range(len(free_by_device)), key=free_by_device.__getitem__)
         return OmniVoice.from_pretrained(
             "k2-fsa/OmniVoice",
-            device_map="cuda:0",
+            device_map=f"cuda:{device_index}",
             dtype=torch.float16,
         )
     except Exception as exc:
