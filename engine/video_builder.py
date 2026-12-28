@@ -1,46 +1,25 @@
-"""Build a narrated MP4 from user-provided clips with FFmpeg."""
-from __future__ import annotations
-import shutil
-import subprocess
-import tempfile
 from pathlib import Path
-
-SUPPORTED = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
-
-def _run(command: list[str]) -> None:
-    result = subprocess.run(command, capture_output=True, text=True)
-    if result.returncode:
-        raise RuntimeError((result.stderr or result.stdout or "FFmpeg failed")[-3500:])
-
-def build_video(clips: list[str], narration: str, output_path: str, width: int = 1280, height: int = 720) -> str:
-    """Normalize clips, concatenate them, and mix in narration audio."""
-    ffmpeg = shutil.which("ffmpeg")
-    if not ffmpeg:
-        raise RuntimeError("FFmpeg is missing. Install FFmpeg and try again.")
-    valid = [Path(p) for p in (clips or []) if p and Path(p).is_file()]
-    if not valid:
-        raise ValueError("Upload at least one video clip.")
-    if not narration or not Path(narration).is_file():
-        raise ValueError("Narration audio was not created.")
-    if any(p.suffix.lower() not in SUPPORTED for p in valid):
-        raise ValueError("One or more uploaded files are not supported video formats.")
-    output = Path(output_path)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="perfect_video_") as temp_dir:
-        temp = Path(temp_dir)
-        normalized = []
-        for index, clip in enumerate(valid):
-            target = temp / f"clip_{index:03d}.mp4"
-            _run([ffmpeg, "-y", "-i", str(clip), "-an",
-                  "-vf", f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1,fps=25",
-                  "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-                  "-movflags", "+faststart", str(target)])
-            normalized.append(target)
-        concat_file = temp / "clips.txt"
-        concat_file.write_text("".join(f"file '{p.as_posix()}'\n" for p in normalized), encoding="utf-8")
-        silent_video = temp / "joined.mp4"
-        _run([ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", str(silent_video)])
-        _run([ffmpeg, "-y", "-i", str(silent_video), "-i", narration,
-              "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
-              "-b:a", "160k", "-shortest", "-movflags", "+faststart", str(output)])
-    return str(output)
+import tempfile
+from engine.media_utils import require_ffmpeg,run
+def build_video(clips,out,narration=None,music=None,music_volume=.12,width=1280,height=720,fps=30):
+ if not clips: raise ValueError("Add at least one video clip.")
+ ff=require_ffmpeg()
+ for c in clips:
+  if not Path(c).is_file(): raise FileNotFoundError(c)
+ with tempfile.TemporaryDirectory() as d:
+  norm=[]
+  for i,c in enumerate(clips):
+   p=Path(d)/f"c{i}.mp4"
+   run([ff,"-y","-i",c,"-an","-vf",f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1","-r",str(fps),"-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(p)])
+   norm.append(p)
+  listing=Path(d)/"list.txt"; listing.write_text("".join(f"file '{p.as_posix()}'\n" for p in norm))
+  joined=Path(d)/"joined.mp4"; run([ff,"-y","-f","concat","-safe","0","-i",str(listing),"-c","copy",str(joined)])
+  args=[ff,"-y","-i",str(joined)]
+  if narration: args+=["-i",narration]
+  if music: args+=["-i",music]
+  if narration and music: args+=["-filter_complex",f"[1:a]volume=1[voice];[2:a]volume={max(0,min(1,music_volume))}[bg];[voice][bg]amix=inputs=2:duration=first[a]","-map","0:v","-map","[a]"]
+  elif narration: args+=["-map","0:v","-map","1:a"]
+  elif music: args+=["-filter_complex",f"[1:a]volume={max(0,min(1,music_volume))}[a]","-map","0:v","-map","[a]"]
+  args+=["-c:v","copy","-c:a","aac","-shortest","-movflags","+faststart",out]; run(args)
+ if not Path(out).is_file(): raise RuntimeError("Final render failed.")
+ return str(Path(out).resolve())

@@ -1,0 +1,2 @@
+# Optional XTTS v2 voice cloning; model weights download at first use.
+TTS>=0.22
