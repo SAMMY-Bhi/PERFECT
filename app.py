@@ -8,6 +8,7 @@ from engine.video_builder import build_video
 from engine.jobs import record
 from engine.script_tools import make_visual_prompts
 from engine.project import create_project, load_project
+from engine.workflow import produce_from_script
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -108,6 +109,26 @@ with gr.Blocks(title="PERFECT AI Creator Studio", theme=gr.themes.Soft()) as dem
             final_video = gr.Video(label="Final video")
             render_msg = gr.Textbox(label="Status", interactive=False)
             render_btn.click(render, [clips, narration_file, music_file, music_volume, output_name], [final_video, render_msg])
+        with gr.Tab("One-click Production"):
+            gr.Markdown("Create a complete short video from one narration script. Scene generation runs one clip at a time.")
+            full_script = gr.Textbox(label="Full narration script", lines=10)
+            full_style = gr.Dropdown(["cinematic documentary", "realistic educational", "historical film", "nature documentary", "minimal animation"], value="cinematic documentary", label="Visual style")
+            full_voice_mode = gr.Radio(["Basic local TTS", "Clone my authorized voice"], value="Basic local TTS", label="Narration voice")
+            full_voice_sample = gr.Audio(type="filepath", label="Your authorized voice sample")
+            full_consent = gr.Checkbox(label="I confirm I own this voice or have the speaker's explicit permission.", value=False)
+            full_language = gr.Dropdown(["en", "ar", "es", "fr", "de", "it", "pt", "tr", "ru", "zh-cn", "ja", "ko"], value="en", label="Voice language")
+            full_music = gr.Audio(type="filepath", label="Optional licensed background music")
+            full_music_volume = gr.Slider(0, 1, value=0.12, label="Music volume")
+            full_seconds = gr.Slider(1, 6, value=3, step=1, label="Seconds per generated scene")
+            full_fps = gr.Slider(4, 16, value=8, step=1, label="Frames per second")
+            full_btn = gr.Button("Create complete video", variant="primary")
+            full_video = gr.Video(label="Finished MP4")
+            full_clips = gr.Textbox(label="Generated scene files", lines=5)
+            full_status = gr.Textbox(label="Production status", interactive=False)
+            full_btn.click(produce_from_script,
+                [full_script, full_style, full_voice_mode, full_voice_sample, full_language,
+                 full_consent, full_music, full_music_volume, full_seconds, full_fps],
+                [full_video, full_clips, full_status])
         with gr.Tab("System"):
             system_info = gr.Textbox(value=status(), lines=7, label="Runtime status")
             gr.Button("Refresh status").click(status, outputs=system_info)
