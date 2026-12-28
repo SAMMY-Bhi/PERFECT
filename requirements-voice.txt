@@ -1,2 +1,3 @@
-# Optional XTTS v2 voice cloning; model weights download at first use.
-TTS>=0.22
+# OmniVoice multilingual voice cloning. Pretrained weights are CC-BY-NC (non-commercial use only).
+omnivoice
+soundfile
