@@ -1,6 +1,7 @@
 """Consent-gated multilingual voice cloning with OmniVoice."""
 from functools import lru_cache
 from pathlib import Path
+from engine.audio_utils import normalize_reference_audio
 
 def _check_text(text, label):
     if not isinstance(text, str) or not text.strip():
@@ -33,14 +34,17 @@ def clone_authorized_voice(text, reference_audio, reference_text, output_path, c
         raise PermissionError("The speaker must explicitly agree to voice cloning and this intended use.")
     if not reference_audio or not Path(reference_audio).is_file():
         raise ValueError("Upload a valid speaker reference recording.")
-    if Path(reference_audio).stat().st_size < 1024:
-        raise ValueError("The reference recording is too small. Use a clear 3–10 second sample.")
+
+    target = Path(output_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    normalized = target.with_name(target.stem + "_reference.wav")
     try:
         import soundfile as sf
+        normalized_path = normalize_reference_audio(reference_audio, normalized)
         model = _load_model()
         kwargs = {
             "text": text.strip(),
-            "ref_audio": str(reference_audio),
+            "ref_audio": normalized_path,
             "ref_text": reference_text.strip(),
         }
         if language and language != "Auto":
@@ -48,8 +52,6 @@ def clone_authorized_voice(text, reference_audio, reference_text, output_path, c
         generated = model.generate(**kwargs)
         if not generated or generated[0] is None or len(generated[0]) == 0:
             raise RuntimeError("OmniVoice returned no audio.")
-        target = Path(output_path)
-        target.parent.mkdir(parents=True, exist_ok=True)
         sf.write(str(target), generated[0], 24000)
     except Exception as exc:
         if isinstance(exc, (ValueError, PermissionError)):
@@ -58,6 +60,8 @@ def clone_authorized_voice(text, reference_audio, reference_text, output_path, c
             "Voice generation failed. Check GPU memory, model download, language and sample quality. "
             f"Details: {exc}"
         ) from exc
+    finally:
+        normalized.unlink(missing_ok=True)
     if not target.is_file() or target.stat().st_size == 0:
         raise RuntimeError("No usable WAV file was generated.")
     return str(target.resolve())
