@@ -1,59 +1,60 @@
-# PERFECT — Free AI Video + Voice Cloning
+# PERFECT — Free Kaggle AI Video + Voice Clone
 
-PERFECT is a minimal Kaggle-first project with only two user-facing tools:
+A minimal two-tool app. No templates, AI writing, scene planner, editing timeline, or paid inference APIs.
 
-1. **AI text-to-video:** generate a short video from an English prompt using CogVideoX-2B.
-2. **Consent-based voice cloning:** upload a speaker reference clip and its exact transcript, then generate speech from new text using OmniVoice. Urdu and many other languages are supported by the model.
+## What it does
 
-There are no templates, AI writing tools, scene planners, editing timelines, or project-management features.
+1. **Text-to-video:** CogVideoX-2B creates a short silent MP4 from an English prompt (49 frames, 8 fps; about 6 seconds).
+2. **Authorized voice cloning:** OmniVoice creates a WAV from new text using a 3–10 second reference recording and its exact transcript. Urdu and English are selectable.
 
-## Free runtime
+The MP4 and WAV are separate outputs. This project does not merge, edit, or add narration to the video.
 
-- Designed for Kaggle notebooks with Internet enabled and a GPU selected.
-- No paid API keys or subscriptions are required for model inference.
-- Kaggle free GPU availability, quota, RAM, disk and session duration are limited and not guaranteed.
-- First use downloads model weights into the Kaggle runtime. This can take time and use temporary disk space.
-- CogVideoX-2B is a 2-billion-parameter model. Use short prompts; inference can be slow on a free T4 GPU.
-- If Kaggle runs out of memory or time, restart the session and try again. Do not expect long-form video generation in one free session.
-
-## Model licenses — important
-
-- **Video:** `zai-org/CogVideoX-2b` is released under Apache 2.0. See its model card for usage notes and language limitations.
-- **Voice:** `k2-fsa/OmniVoice` code is Apache 2.0, but its pretrained weights are **CC-BY-NC**. This means the pretrained voice model is restricted to non-commercial use. Do not use those weights for monetized/commercial work unless you have separate rights or a different appropriately licensed model.
-- Voice cloning is only for a speaker who explicitly agrees to cloning and the intended use. The checkbox is a user confirmation, not independent identity or consent verification.
-- Similarity is variable; no fixed percentage such as 96% can be guaranteed.
-
-## Kaggle setup
+## Free Kaggle setup
 
 1. Open `notebooks/AI_Creator_Studio_Kaggle.ipynb` in Kaggle.
-2. In Notebook settings, select a GPU accelerator and enable Internet.
-3. Run the notebook cells in order. The first installation and model downloads may take a while.
-4. The notebook asks for a private dashboard username and password.
-5. Open the Gradio link, then use only the **AI Video** and **Voice Clone** tabs.
+2. In Notebook Settings, choose **GPU** (T4x2 if available) and enable **Internet**.
+3. Run notebook cells in order. The GPU preflight stops if CUDA is unavailable or the required packages cannot import.
+4. Enter a private dashboard username/password. Dropbox token is optional.
+5. Open the Gradio app and generate a video or cloned voice.
+
+Kaggle free GPU access, weekly quota, queues, session duration, disk and GPU type are controlled by Kaggle and may change. No code can guarantee that a free GPU session will be granted or that a large model will fit every assigned GPU. Model weights download to temporary Kaggle storage on first run.
+
+### Video model constraints
+
+- Model: `zai-org/CogVideoX-2b` using Diffusers.
+- The model card lists English prompt support and short video output. It documents memory-saving CPU offload and VAE slicing/tiling; generation may be slow on free GPUs.
+- The code uses sequential CPU offload to reduce peak GPU memory. If the session runs out of memory or time, the app reports the failure rather than returning a fake video.
+- Model license: Apache 2.0.
+
+### Voice model constraints
+
+- Model: `k2-fsa/OmniVoice`.
+- Provide a clear 3–10 second sample and the exact words spoken in that sample. Urdu and English are supported.
+- Voice cloning is only for a speaker who explicitly agreed to cloning and the intended use. The consent checkbox is a user declaration, not independent verification.
+- Similarity varies by sample, language, and recording quality. No fixed similarity percentage is guaranteed.
+- Important: OmniVoice's pretrained weights are **CC-BY-NC (non-commercial use only)**. Do not use these weights for monetized/commercial work unless you have separate rights that permit it. The model's code license does not override the weights license.
 
 ## Storage
 
-- **Download to phone:** the app exposes the generated MP4/WAV as a downloadable file. On Android, download it to the desired phone folder.
-- **Upload to Dropbox:** optionally set `DROPBOX_ACCESS_TOKEN` in the Kaggle session. The notebook accepts it privately using a hidden password prompt. This is separate from a Dropbox connection inside ChatGPT.
-- Generated outputs are kept temporarily in the Kaggle runtime for download. Dropbox uploads remove the local generated file after a successful upload. Kaggle session storage is temporary and is cleared when the session ends.
+- **Download to phone:** the generated MP4/WAV appears as a downloadable file in Gradio. On Android, download it to your chosen folder.
+- **Dropbox:** optional direct upload uses a Dropbox API access token entered privately in the Kaggle notebook. This is separate from ChatGPT's Dropbox connection. After a successful upload, the local output file is deleted.
+- Outputs and downloaded model weights use temporary Kaggle disk space. Kaggle clears session storage when the session ends. Model weights are cached during the active session so repeated generations do not redownload them.
 
-## Local development
+## Dependencies
 
-The intended supported deployment is Kaggle. A compatible CUDA GPU is required for model inference.
+Kaggle's existing CUDA-enabled PyTorch and torchaudio are used. The notebook installs:
+- Gradio 5.x
+- Diffusers 0.42.x and Transformers 5.x
+- OmniVoice 0.2.1+
 
-```bash
-pip install -r requirements.txt
-pip install -r requirements-video.txt
-pip install -r requirements-voice.txt
-python app.py
-```
+## Testing and honest status
 
-Set `PERFECT_USER` and `PERFECT_PASSWORD` before launching. Set `DROPBOX_ACCESS_TOKEN` only if you want Dropbox upload.
+GitHub Actions runs lightweight validation tests for empty inputs, consent enforcement, and local file delivery. These tests do **not** run GPU inference.
 
-## Honest status
+The app reports success only after it finds a non-empty MP4/WAV output file. However, this repository has not yet completed a real inference run on the user's Kaggle session. The first real MP4 and WAV generation must be verified inside Kaggle. A passing GitHub test cannot prove the Kaggle GPU model inference will succeed.
 
-The app code and model integration have been added, but a complete Kaggle GPU run has not yet been verified from this repository. A successful GitHub commit does not prove that the model will run on every Kaggle GPU session. The first real test must be performed in Kaggle with Internet and GPU enabled.
+## Privacy and safety
 
-## Privacy
-
-Do not commit recordings, Dropbox tokens, dashboard passwords, generated media or model weights to GitHub. Use voice samples only with the speaker's explicit permission.
+- Never commit voice recordings, generated media, Dropbox tokens, or dashboard passwords to GitHub.
+- Only use a speaker's voice with their explicit permission for the intended use.
+- The Gradio share URL is public-facing; use a strong password and do not share the link.
