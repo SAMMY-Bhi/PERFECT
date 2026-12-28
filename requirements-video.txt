@@ -1,6 +1,6 @@
-# CogVideoX-2B text-to-video. Kaggle-compatible PyTorch is preinstalled in Kaggle.
-diffusers>=0.32.2
-transformers>=4.46.3
+# CogVideoX-2B text-to-video; compatible with OmniVoice's Transformers 5.x requirement.
+diffusers>=0.42.0,<0.43
+transformers>=5.3.0,<6
 accelerate>=1.0.0
 safetensors
 sentencepiece
