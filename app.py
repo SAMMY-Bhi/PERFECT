@@ -44,7 +44,7 @@ def create_voice(text, reference, reference_text, consent, destination, dropbox_
     target = output_path("voice", ".wav")
     try:
         progress(0.05, desc="Loading the multilingual voice model (first run downloads model weights)")
-        generated = clone_authorized_voice(text.strip(), reference, reference_text.strip(), str(target))
+        generated = clone_authorized_voice(text.strip(), reference, reference_text.strip(), str(target), consent=bool(consent))
         delivered, message = deliver_file(generated, destination, dropbox_folder)
         return delivered, message
     except Exception as exc:
