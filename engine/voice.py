@@ -1,12 +1,12 @@
-"""Consent-gated multilingual voice cloning using the open OmniVoice model."""
-from pathlib import Path
+"""Consent-gated multilingual voice cloning with OmniVoice."""
 from functools import lru_cache
+from pathlib import Path
 
 def _check_text(text, label):
-    if not text or not text.strip():
+    if not isinstance(text, str) or not text.strip():
         raise ValueError(f"{label} is empty.")
     if len(text) > 6000:
-        raise ValueError("Keep each voice generation under 6,000 characters to fit free GPU sessions.")
+        raise ValueError("Keep each generation under 6,000 characters for free Kaggle sessions.")
 
 @lru_cache(maxsize=1)
 def _load_model():
@@ -14,41 +14,50 @@ def _load_model():
         import torch
         from omnivoice import OmniVoice
     except Exception as exc:
-        raise RuntimeError("Voice model dependencies are missing. Install requirements-voice.txt in Kaggle.") from exc
+        raise RuntimeError("OmniVoice is not installed. Run the Kaggle setup cells again.") from exc
     if not torch.cuda.is_available():
-        raise RuntimeError("Voice cloning needs a Kaggle GPU session. In Notebook settings, select GPU.")
-    return OmniVoice.from_pretrained(
-        "k2-fsa/OmniVoice",
-        device_map="cuda:0",
-        dtype=torch.float16,
-    )
+        raise RuntimeError("No Kaggle GPU detected. Select Settings → Accelerator → GPU and restart the session.")
+    try:
+        return OmniVoice.from_pretrained(
+            "k2-fsa/OmniVoice",
+            device_map="cuda:0",
+            dtype=torch.float16,
+        )
+    except Exception as exc:
+        raise RuntimeError(f"OmniVoice could not load on this Kaggle GPU: {exc}") from exc
 
-def clone_authorized_voice(text, reference_audio, reference_text, output_path, consent=False):
+def clone_authorized_voice(text, reference_audio, reference_text, output_path, consent=False, language="Auto"):
     _check_text(text, "Text to speak")
     _check_text(reference_text, "Reference transcript")
     if not consent:
-        raise PermissionError("The speaker must explicitly agree to voice cloning and the intended use.")
+        raise PermissionError("The speaker must explicitly agree to voice cloning and this intended use.")
     if not reference_audio or not Path(reference_audio).is_file():
         raise ValueError("Upload a valid speaker reference recording.")
     if Path(reference_audio).stat().st_size < 1024:
-        raise ValueError("The reference recording is too small.")
+        raise ValueError("The reference recording is too small. Use a clear 3–10 second sample.")
     try:
         import soundfile as sf
         model = _load_model()
-        audio = model.generate(
-            text=text.strip(),
-            ref_audio=str(reference_audio),
-            ref_text=reference_text.strip(),
-        )
-        if not audio:
-            raise RuntimeError("The voice model returned no audio.")
+        kwargs = {
+            "text": text.strip(),
+            "ref_audio": str(reference_audio),
+            "ref_text": reference_text.strip(),
+        }
+        if language and language != "Auto":
+            kwargs["language"] = language
+        generated = model.generate(**kwargs)
+        if not generated or generated[0] is None or len(generated[0]) == 0:
+            raise RuntimeError("OmniVoice returned no audio.")
         target = Path(output_path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        sf.write(str(target), audio[0], 24000)
+        sf.write(str(target), generated[0], 24000)
     except Exception as exc:
-        if isinstance(exc, (ValueError, PermissionError, RuntimeError)):
+        if isinstance(exc, (ValueError, PermissionError)):
             raise
-        raise RuntimeError(f"Voice cloning failed. Check GPU memory, model download and reference audio: {exc}") from exc
+        raise RuntimeError(
+            "Voice generation failed. Check GPU memory, model download, language and sample quality. "
+            f"Details: {exc}"
+        ) from exc
     if not target.is_file() or target.stat().st_size == 0:
         raise RuntimeError("No usable WAV file was generated.")
     return str(target.resolve())
