@@ -9,6 +9,7 @@ from engine.jobs import record
 from engine.script_tools import make_visual_prompts
 from engine.project import create_project, load_project
 from engine.workflow import produce_from_script
+from engine.captions import create_srt
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -41,6 +42,11 @@ def render(files, narration, music, music_volume, name):
 def plan_scenes(script, style):
     prompts = make_visual_prompts(script, style)
     return "\n\n".join(f"SCENE {i}: {p}" for i, p in enumerate(prompts, 1))
+
+def make_captions(text):
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    output = str(OUTPUT_DIR / f"captions_{stamp}.srt")
+    return create_srt(text, output)
 
 def new_project(name, topic):
     if not name or not name.strip():
@@ -112,6 +118,11 @@ with gr.Blocks(title="PERFECT AI Creator Studio", theme=gr.themes.Soft()) as dem
             final_video = gr.Video(label="Final video")
             render_msg = gr.Textbox(label="Status", interactive=False)
             render_btn.click(render, [clips, narration_file, music_file, music_volume, output_name], [final_video, render_msg])
+            gr.Markdown("### Optional subtitle file")
+            caption_text = gr.Textbox(label="Caption text", lines=4)
+            caption_btn = gr.Button("Create SRT subtitle file")
+            caption_file = gr.File(label="SRT output")
+            caption_btn.click(make_captions, inputs=caption_text, outputs=caption_file)
         with gr.Tab("One-click Production"):
             gr.Markdown("Create a complete short video from one narration script. Scene generation runs one clip at a time.")
             full_script = gr.Textbox(label="Full narration script", lines=10)
