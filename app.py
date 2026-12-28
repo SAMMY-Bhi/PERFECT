@@ -91,7 +91,7 @@ with gr.Blocks(title="PERFECT AI Creator Studio", theme=gr.themes.Soft()) as dem
             voice_mode = gr.Radio(["Basic local TTS", "Clone my authorized voice"], value="Basic local TTS", label="Voice mode")
             voice_sample = gr.Audio(type="filepath", label="Upload your voice sample (WAV recommended)")
             consent = gr.Checkbox(label="I confirm this is my own voice or I have explicit permission from the speaker.", value=False)
-            language = gr.Dropdown(["en", "ur", "ar", "es", "fr", "de", "it", "pt", "tr", "ru", "zh-cn", "ja", "ko"], value="en", label="XTTS language")
+            language = gr.Dropdown(["en", "ar", "es", "fr", "de", "it", "pt", "tr", "ru", "zh-cn", "ja", "ko"], value="en", label="XTTS language")
             rate = gr.Slider(100, 240, value=165, step=5, label="Basic TTS speed")
             voice_btn = gr.Button("Create narration", variant="primary")
             audio_output = gr.Audio(type="filepath", label="Narration output")
