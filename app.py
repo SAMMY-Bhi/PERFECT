@@ -48,6 +48,9 @@ def new_project(name, topic):
     folder = create_project(name, topic)
     return folder, f"Project folder created: {folder}"
 
+def full_production(script, style, voice_mode, voice_sample, language, consent, music, music_volume, seconds, fps, progress=gr.Progress()):
+    return produce_from_script(script, style, voice_mode, voice_sample, language, consent, music, music_volume, seconds, fps, progress)
+
 def status():
     try:
         device = device_name()
@@ -125,7 +128,7 @@ with gr.Blocks(title="PERFECT AI Creator Studio", theme=gr.themes.Soft()) as dem
             full_video = gr.Video(label="Finished MP4")
             full_clips = gr.Textbox(label="Generated scene files", lines=5)
             full_status = gr.Textbox(label="Production status", interactive=False)
-            full_btn.click(produce_from_script,
+            full_btn.click(full_production,
                 [full_script, full_style, full_voice_mode, full_voice_sample, full_language,
                  full_consent, full_music, full_music_volume, full_seconds, full_fps],
                 [full_video, full_clips, full_status])
@@ -134,4 +137,8 @@ with gr.Blocks(title="PERFECT AI Creator Studio", theme=gr.themes.Soft()) as dem
             gr.Button("Refresh status").click(status, outputs=system_info)
 
 if __name__ == "__main__":
-    demo.queue(default_concurrency_limit=1).launch(server_name="0.0.0.0", share=True)
+    import os
+    username = os.getenv("PERFECT_USER")
+    password = os.getenv("PERFECT_PASSWORD")
+    auth = (username, password) if username and password else None
+    demo.queue(default_concurrency_limit=1).launch(server_name="0.0.0.0", share=True, auth=auth)
