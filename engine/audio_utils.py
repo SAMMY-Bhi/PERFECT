@@ -25,9 +25,9 @@ def normalize_reference_audio(source_path, destination_path):
         raise ValueError(f"Could not decode the reference audio. {detail}")
     info = sf.info(str(target))
     duration = info.frames / float(info.samplerate)
-    if duration < 3 or duration > 15:
+    if duration < 3 or duration > 10:
         target.unlink(missing_ok=True)
-        raise ValueError("Use a clear 3–10 second reference recording (maximum accepted: 15 seconds).")
+        raise ValueError("Use a clear 3–10 second reference recording.")
     if info.channels != 1 or info.samplerate != 24000:
         raise ValueError("Reference audio conversion did not produce mono 24 kHz audio.")
     return str(target.resolve())
