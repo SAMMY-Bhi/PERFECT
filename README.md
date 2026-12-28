@@ -9,7 +9,7 @@ A minimal two-tool app. No templates, AI writing, scene planner, editing timelin
 
 The MP4 and WAV are separate outputs. This project does not merge, edit, or add narration to the video.
 
-## Free Kaggle setup
+## Kaggle and ChatGPT connection\n\nThere is no one-click Kaggle-to-ChatGPT connector. Use Kaggle's **File → Link to GitHub** feature to sync this notebook with this repository. ChatGPT can inspect/edit the GitHub files, but cannot control your private Kaggle GPU session or read its live output. See [KAGGLE_CONNECT.md](KAGGLE_CONNECT.md).\n\n## Free Kaggle setup
 
 1. Open `notebooks/AI_Creator_Studio_Kaggle.ipynb` in Kaggle.
 2. In Notebook Settings, choose **GPU** (T4x2 if available) and enable **Internet**.
