@@ -29,7 +29,7 @@ def produce_from_script(script, style="cinematic documentary", voice_mode="Basic
     if progress:
         progress(len(prompts) / total, desc="Creating narration")
     narration = str(project_dir / "narration.wav")
-    if voice_mode == "Clone my authorized voice":
+    if voice_mode == "Clone a supplied voice sample":
         clone_authorized_voice(script, voice_sample, narration, language, consent)
     else:
         generate_basic_voice(script, narration)
