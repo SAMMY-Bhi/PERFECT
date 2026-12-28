@@ -18,4 +18,4 @@ jobs:
       - name: Check Python syntax
         run: python -m compileall -q app.py engine tests
       - name: Run unit tests
-        run: pytest -q
+        run: PYTHONPATH=. pytest -q
