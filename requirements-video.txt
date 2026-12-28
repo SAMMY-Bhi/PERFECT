@@ -1,5 +1,5 @@
-# CogVideoX-2B text-to-video; compatible with OmniVoice's Transformers 5.x requirement.
-diffusers>=0.42.0,<0.43
+# CogVideoX-2B; pin a known compatible Diffusers release and Transformers 5 for OmniVoice.
+diffusers==0.42.1
 transformers>=5.3.0,<6
 accelerate>=1.0.0
 safetensors
